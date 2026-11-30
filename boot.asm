@@ -1,9 +1,31 @@
 ; bootloader
+[bits 16]
 [org 0x7c00]
 KERNEL_LOCATION equ 0x1000
 
-jmp main
+jmp short main
 nop
+
+OEM_NAME: db "AXDOS   "
+BPS: dw 512
+SPC: db 4
+RESERVED_SECS: dw 1
+FATS: db 2
+ROOT_ENTRIES: dw 512
+TOTAL_SECS: dw 32768
+MEDIA_DESC: db 0xf8
+SPF: dw 32
+SPT: dw 63
+HEADS: dw 16
+HIDDEN_SECS: dd 0
+TOTAL_BIG_SECS: dd 0
+DRIVE_NUMBER: db 0x80
+RESERVED: db 0
+BOOT_SIGNATURE: db 0x29
+VOLUME_ID: dd 0x4158444F
+VOLUME_LABEL: db "AXDOS      "
+FILESYSTEM: db "FAT16   "
+
 
 BOOT_DISK: db 0
 
@@ -100,7 +122,7 @@ start_protected_mode:
       mov ss, ax
       mov ebp, 0x90000
       mov esp, ebp
-      jmp KERNEL_LOCATION
+      jmp CODE_SEG:KERNEL_LOCATION
 
 exit:
 	jmp $
