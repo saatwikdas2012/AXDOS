@@ -126,6 +126,36 @@ static inline void outbyte(unsigned short port, unsigned short value){
 	);
 }
 
+static inline unsigned short inword(unsigned short port){
+    unsigned short result;
+    __asm__ __volatile__(
+        "inw %1, %0"
+        :"=a"(result)
+        :"d" (port)
+    );
+}
+
+void disk_read(unsigned long lba, unsigned char sector_count, unsign short *target){
+    while (inbyte(0x1f7) & 0x80){continue;}
+    outbyte(0x1f6,0x0e | ((lba >> 24) & 0x0f));
+    outbyte(0x1f2, sector_count);
+    outbyte(0x1f3, (unsigned char)(lba & 0xff));
+    outbyte(0x1f4, (unsigned char)(lba >> 8));
+    outbyte(0x1f5, (unsigned char)(lba >> 16));
+    outbyte(0x1f7, 0x20);
+
+    for (int i = 0; i < sector_count; i++){
+        unsigned char status;
+        while ((status & 0x80) || !(status & 0x08)) {
+            status = inbyte(0x1f7);
+        } 
+
+        for (int j = 0; j < 256; j++){
+            target[i*256+j] = inword(0x1f0);
+        }
+    }
+}
+
 unsigned char keyboard_read(void){
 	bool status = inbyte(0x64) & 0x01;
 	if (status){
