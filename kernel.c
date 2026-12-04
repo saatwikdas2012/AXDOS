@@ -18,7 +18,11 @@ void newline(void);
 void clearscreen(void);
 void scroll(void);
 static inline unsigned char inbyte(unsigned short port);
-static inline void outbyte(unsigned short port, unsigned short value);
+static inline void outbyte(unsigned short port, unsigned char value);
+static inline unsigned short inword(unsigned short port);
+static inline void outword(unsigned short port, unsigned short value);
+void disk_read(unsigned long lba, unsigned char sector_count, unsigned short *target);
+void disk_write(unsigned long lba, unsigned char sector_count, unsigned short *source);
 unsigned char keyboard_read(void);
 char scan_char(unsigned char c);
 char *scan(char *prompt);
@@ -67,7 +71,7 @@ void main(void) {
 		} else if (strcmp(command, "cls")){
 			clearscreen();
 		} else if (strcmp(command, "color")) {
-			print(" AXDOS - Color Settings\n ======================\n\nAvailable Colors:\n\n [01] Black\n [02] Blue\n [03] Green\n [04] Cyan\n [05] Red\n [06] Magenta\n [07] Brown\n [08] Light Gray\n [09] Dark Gray\n [10] Light Blue\n [11] Light Green\n [12] Light Cyan\n [13] Light Red\n [14] Pink\n [15] Yellow\n [16] White\n\n =======================\n        AXDOS OS\n");
+			print(" AXDOS - Color Settings\n ======================\n\n Available Colors:\n\n [01] Black\n [02] Blue\n [03] Green\n [04] Cyan\n [05] Red\n [06] Magenta\n [07] Brown\n [08] Light Gray\n [09] Dark Gray\n [10] Light Blue\n [11] Light Green\n [12] Light Cyan\n [13] Light Red\n [14] Pink\n [15] Yellow\n [16] White\n\n =======================\n        AXDOS OS\n");
 			char *newtext;
 			char *input = scan("New text color (all lowercase): ");
 			setstr(newtext,input);
@@ -118,7 +122,7 @@ static inline unsigned char inbyte(unsigned short port){
 	return result;
 }
 
-static inline void outbyte(unsigned short port, unsigned short value){
+static inline void outbyte(unsigned short port, unsigned char value){
 	__asm__ __volatile__(
 		"outb %0, %1"
 		:
@@ -131,11 +135,20 @@ static inline unsigned short inword(unsigned short port){
     __asm__ __volatile__(
         "inw %1, %0"
         :"=a"(result)
-        :"d" (port)
+        :"Nd" (port)
+    );
+    return result;
+}
+
+static inline void outword(unsigned short port, unsigned short value){
+    __asm__ __volatile__(
+        "outw %0, %1"
+        :
+        :"a" (value), "Nd" (port)
     );
 }
 
-void disk_read(unsigned long lba, unsigned char sector_count, unsign short *target){
+void disk_read(unsigned long lba, unsigned char sector_count, unsigned short *target){
     while (inbyte(0x1f7) & 0x80){continue;}
     outbyte(0x1f6,0x0e | ((lba >> 24) & 0x0f));
     outbyte(0x1f2, sector_count);
@@ -154,6 +167,30 @@ void disk_read(unsigned long lba, unsigned char sector_count, unsign short *targ
             target[i*256+j] = inword(0x1f0);
         }
     }
+}
+
+void disk_write(unsigned long lba, unsigned char sector_count, unsigned short *source){
+    while (inbyte(0x1f7) & 0x80){continue;}
+    outbyte(0x1f6,0x0e | ((lba >> 24) & 0x0f));
+    outbyte(0x1f2, sector_count);
+    outbyte(0x1f3, (unsigned char)(lba & 0xff));
+    outbyte(0x1f4, (unsigned char)(lba >> 8));
+    outbyte(0x1f5, (unsigned char)(lba >> 16));
+    outbyte(0x1f7, 0x30);
+
+    for (int i = 0; i < sector_count; i++){
+        unsigned char status;
+        while ((status & 0x80) || !(status & 0x08)) {
+            status = inbyte(0x1f7);
+        } 
+
+        for (int j = 0; j < 256; j++){
+            outword(0x1f0, source[i*256+j]);
+        }
+    }
+
+    outbyte(0x1f7, 0xe7);
+    while (inbyte(0x1f7) & 0x80){continue;}
 }
 
 unsigned char keyboard_read(void){
