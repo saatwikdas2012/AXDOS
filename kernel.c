@@ -21,6 +21,7 @@ static inline unsigned char inbyte(unsigned short port);
 static inline void outbyte(unsigned short port, unsigned char value);
 static inline unsigned short inword(unsigned short port);
 static inline void outword(unsigned short port, unsigned short value);
+void update_cursor(void);
 void disk_read(unsigned long lba, unsigned char sector_count, unsigned short *target);
 void disk_write(unsigned long lba, unsigned char sector_count, unsigned short *source);
 unsigned char keyboard_read(void);
@@ -35,6 +36,10 @@ void set_text_color(char *color);
 void set_background_color(char *color);
 
 void main(void) {
+    outbyte(0x3D4, 0x0A);
+    outbyte(0x3D5, 0x0E);
+    outbyte(0x3D4, 0x0B);
+    outbyte(0x3D5, 0x0F);
 	print("Welcome to ");
 	set_background_color("white");
 	set_text_color("red");
@@ -97,6 +102,7 @@ void clearscreen(void){
 	for (int i = 0; i < (VGA_HEIGHT * VGA_WIDTH); i++){
 		video_memory[i] = (unsigned short)' ' | text_color | background_color;
 	}
+    update_cursor();
 }
 
 void scroll(void){
@@ -146,6 +152,14 @@ static inline void outword(unsigned short port, unsigned short value){
         :
         :"a" (value), "Nd" (port)
     );
+}
+
+void update_cursor(void){
+    unsigned short position = cursor_y * VGA_WIDTH + cursor_x;
+    outbyte(0x3d4, 0x0f);
+    outbyte(0x3d5, (unsigned char)(position & 0xff));
+    outbyte(0x3d4, 0x0e);
+    outbyte(0x3d5, (unsigned char)((position >> 8) & 0xff));
 }
 
 void disk_read(unsigned long lba, unsigned char sector_count, unsigned short *target){
@@ -368,7 +382,8 @@ void putchar(char ch) {
 			cursor_x = VGA_WIDTH;
 		} else{cursor_x--;}
 		video_memory[cursor_y * VGA_WIDTH + cursor_x] = (unsigned short)0 | (text_color | background_color);
-		return;
+		update_cursor();
+        return;
 	}
 
     int offset = cursor_y * VGA_WIDTH + cursor_x;
@@ -381,6 +396,7 @@ void putchar(char ch) {
 	if (cursor_y >= VGA_HEIGHT){
 		scroll();
 	}
+    update_cursor();
 }
 
 void print(char *word) {
