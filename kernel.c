@@ -68,7 +68,8 @@ void main(void) {
 		} else if (strcmp(command, "help")){
 			print(" AXDOS - Help & Commands\n =======================\n\n Available Commands:\n\n  help   - Displays this help message.\n  echo   - Displays the text you type.\n  ver    - Displays the current AXDOS version.\n  stop   - Shuts down AXDOS.\n  cls    - Clears the screen.\n  color  - Change your color scheme.\n\n Usage:\n  Type a command and press ENTER to execute it.\n\n =======================\n        AXDOS OS\n");
 		} else if (strcmp(command, "stop")){
-			print("AXDOS shutting down...\nAXDOS has successfully stopped\nYou may now power off the device.\nThank you for using AXDOS!\n");
+			clearscreen();
+			print("Please wait while your computer shuts down...\nIt\'s now safe to power off your computer.\n");
 			while(true){
 				__asm__ __volatile__("hlt");
 			}
