@@ -267,7 +267,7 @@ char scan_char(unsigned char c){
 		else if (c == 0x02){return '!';}
 		else if (c == 0x03){return '@';}
 		else if (c == 0x04){return '#';}
-		else if (c == 0x05){return '%';}
+		else if (c == 0x05){return '$';}
 		else if (c == 0x06){return '%';}
 		else if (c == 0x07){return '^';}
 		else if (c == 0x08){return '&';}
