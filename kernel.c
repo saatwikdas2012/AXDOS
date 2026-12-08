@@ -36,6 +36,7 @@ void set_text_color(char *color);
 void set_background_color(char *color);
 
 void main(void) {
+    print("Starting AXDOS...\n");
     outbyte(0x3D4, 0x0A);
     outbyte(0x3D5, 0x0E);
     outbyte(0x3D4, 0x0B);
