@@ -67,11 +67,11 @@ disk_error:
 	mov al, [bx]
 	jmp print_msg
 	print_msg:
-		inc bx
 		int 0x10
 		mov al, [bx]
 		cmp al, 0
 		jne print_msg
+		inc bx
 	jmp exit
 
 GDT_Start:
