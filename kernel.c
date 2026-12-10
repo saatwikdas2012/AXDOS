@@ -14,6 +14,23 @@ volatile unsigned short* video_memory = (volatile unsigned short*)VGA_MEMORY;
 short text_color = 0x0f00;
 short background_color = 0x0000;
 
+typedef struct {
+    unsigned char jmp[3];
+    unsigned char oem_name[8];
+    unsigned short bps;
+    unsigned char spc;
+    unsigned short reserved_secs;
+    unsigned char FATs;
+    unsigned short root_entries;
+    unsigned short total_secs;
+    unsigned char media_desc;
+    unsigned short spf;
+    unsigned short spt;
+    unsigned short heads;
+    unsigned long hidden_secs;
+    unsigned long total_big_secs;
+} __attribute__((packed)) FAT16_BPB;
+
 void newline(void);
 void clearscreen(void);
 void scroll(void);
@@ -24,6 +41,10 @@ static inline void outword(unsigned short port, unsigned short value);
 void update_cursor(void);
 void disk_read(unsigned long lba, unsigned char sector_count, unsigned short *target);
 void disk_write(unsigned long lba, unsigned char sector_count, unsigned short *source);
+unsigned char short_byte(unsigned short *buffer, int offset);
+unsigned short short_short(unsigned short *buffer, int offset);
+unsigned long short_long(unsigned short *buffer, int offset);
+FAT16_BPB parse_bpb(void);
 unsigned char keyboard_read(void);
 char scan_char(unsigned char c);
 char *scan(char *prompt, int size);
@@ -42,6 +63,8 @@ void main(void) {
     outbyte(0x3d5, 0x0e);
     outbyte(0x3d4, 0x0b);
     outbyte(0x3d5, 0x0f);
+    FAT16_BPB bpb = parse_bpb();
+    print((char *)bpb.oem_name);
 	intro();
     while(true){
 		char *command = scan("AXDOS> ", 256);
@@ -196,6 +219,47 @@ void disk_write(unsigned long lba, unsigned char sector_count, unsigned short *s
 
     outbyte(0x1f7, 0xe7);
     while (inbyte(0x1f7) & 0x80){continue;}
+}
+
+unsigned char short_byte(unsigned short *buffer, int offset){
+    return (unsigned char)(buffer[offset/2] >> ((offset % 2) * 8));
+}
+
+unsigned short short_short(unsigned short *buffer, int offset){
+    return short_byte(buffer, offset) | ((unsigned short)short_byte(buffer, offset+1) << 8);
+}
+
+unsigned long short_long(unsigned short *buffer, int offset){
+    return (unsigned long)short_byte(buffer, offset) | ((unsigned long)short_byte(buffer, offset+1) << 8) | ((unsigned long)short_byte(buffer, offset+2) << 16) | ((unsigned long)short_byte(buffer,offset+3) << 24);
+}
+
+FAT16_BPB parse_bpb(void){
+    FAT16_BPB bpb = {0};
+    unsigned short bootsec[256];
+    disk_read(0,1,bootsec);
+
+    for (int i = 0; i < 3; i++){
+        bpb.jmp[i] = short_byte(bootsec, i);
+    }
+
+    for (int i = 0; i < 8; i++){
+        bpb.oem_name[i] = short_byte(bootsec, i+3);
+    }
+
+    bpb.bps = short_short(bootsec, 11);
+    bpb.spc = short_byte(bootsec, 13);
+    bpb.reserved_secs = short_short(bootsec, 14);
+    bpb.FATs = short_byte(bootsec, 16);
+    bpb.root_entries = short_short(bootsec, 17);
+    bpb.total_secs = short_short(bootsec, 19);
+    bpb.media_desc = short_byte(bootsec, 21);
+    bpb.spf = short_short(bootsec, 22);
+    bpb.spt = short_short(bootsec, 24);
+    bpb.heads = short_short(bootsec, 26);
+    bpb.hidden_secs = short_long(bootsec, 28);
+    bpb.total_big_secs = short_long(bootsec, 32);
+
+    return bpb;
 }
 
 unsigned char keyboard_read(void){
