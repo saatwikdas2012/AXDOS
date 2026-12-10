@@ -31,6 +31,7 @@ typedef struct {
     unsigned long total_big_secs;
 } __attribute__((packed)) FAT16_BPB;
 
+void test(void);
 void newline(void);
 void clearscreen(void);
 void scroll(void);
@@ -64,7 +65,32 @@ void main(void) {
     outbyte(0x3d4, 0x0b);
     outbyte(0x3d5, 0x0f);
     FAT16_BPB bpb = parse_bpb();
+    print("Read test: If you see \'AXDOS   \' below, the system is working as intended.\n");
     print((char *)bpb.oem_name);
+    print("\n");
+    unsigned short msg[256];
+    unsigned short ret[256];
+    unsigned char ret_msg[6];
+    msg[0] = 0x6548;
+    msg[1] = 0x6c6c;
+    msg[2] = 0x006f;
+    print("Write test: If you see \'Hello\' below, the system is working as intended.\n");
+    disk_write(35,1,msg);
+    disk_read(35,1,ret);
+    for (int i = 0; i < 6; i++){
+        ret_msg[i] = short_byte(ret,i);
+    }
+    print((char *)ret_msg);
+    print("\n");
+    msg[0] = 0x6554;
+    msg[1] = 0x7473;
+    msg[2] = 0x0000;
+    scan("Press enter to continue...", 5);
+    
+    disk_write(35,1,msg);
+    disk_write(35,1,msg);
+
+    clearscreen();
 	intro();
     while(true){
 		char *command = scan("AXDOS> ", 256);
@@ -97,12 +123,27 @@ void main(void) {
 			set_background_color(scan("New background color (all lowercase): ", 32));
 			set_text_color(newtext);
 			clearscreen();
-		} else if (command[0] == '\0'){
+		} else if (strcmp(command, "test")) {
+            test();
+        } else if (command[0] == '\0'){
 			continue;
 		} else {
 			print("Command not recognized.\n");
 		}
 	}
+}
+
+void test(void){
+    unsigned short ret[256];
+    unsigned char ret_msg[5];
+    print("Write test: If you see \'Test\' below, the system is working as intended.\n");
+    disk_read(35,1,ret);
+    for (int i = 0; i < 5; i++){
+        ret_msg[i] = short_byte(ret,i);
+    }
+    print((char *)ret_msg);
+    print("\n");
+    scan("Press enter to continue...", 5);
 }
 
 void newline(void){
@@ -178,7 +219,7 @@ void update_cursor(void){
 
 void disk_read(unsigned long lba, unsigned char sector_count, unsigned short *target){
     while (inbyte(0x1f7) & 0x80){continue;}
-    outbyte(0x1f6,0x0e | ((lba >> 24) & 0x0f));
+    outbyte(0x1f6, 0xe0 | ((lba >> 24) & 0x0f));
     outbyte(0x1f2, sector_count);
     outbyte(0x1f3, (unsigned char)(lba & 0xff));
     outbyte(0x1f4, (unsigned char)(lba >> 8));
@@ -199,7 +240,7 @@ void disk_read(unsigned long lba, unsigned char sector_count, unsigned short *ta
 
 void disk_write(unsigned long lba, unsigned char sector_count, unsigned short *source){
     while (inbyte(0x1f7) & 0x80){continue;}
-    outbyte(0x1f6,0x0e | ((lba >> 24) & 0x0f));
+    outbyte(0x1f6,0xe0 | ((lba >> 24) & 0x0f));
     outbyte(0x1f2, sector_count);
     outbyte(0x1f3, (unsigned char)(lba & 0xff));
     outbyte(0x1f4, (unsigned char)(lba >> 8));
