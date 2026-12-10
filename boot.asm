@@ -42,7 +42,7 @@ main:
 
 
 	mov bx, KERNEL_LOCATION
-	mov dh, 20
+	mov dh, 40
 
 
 	mov ah, 0x02
