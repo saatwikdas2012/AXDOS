@@ -1,4 +1,5 @@
 ; bootloader
+; note: will extend bootloader for FAT16 soon
 [bits 16]
 [org 0x7c00]
 KERNEL_LOCATION equ 0x1000
