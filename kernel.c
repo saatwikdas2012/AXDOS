@@ -26,10 +26,11 @@ void disk_read(unsigned long lba, unsigned char sector_count, unsigned short *ta
 void disk_write(unsigned long lba, unsigned char sector_count, unsigned short *source);
 unsigned char keyboard_read(void);
 char scan_char(unsigned char c);
-char *scan(char *prompt);
+char *scan(char *prompt, int size);
 void putchar(char ch);
 void print(char *word);
-void setstr(char *str1, char *str2);
+void intro(void);
+void strcpy(char *str1, char *str2);
 bool strcmp(char *str1, char *str2);
 bool strcnt(char *str1, char *str2);
 void set_text_color(char *color);
@@ -37,40 +38,28 @@ void set_background_color(char *color);
 
 void main(void) {
     print("Starting AXDOS...\n");
-    outbyte(0x3D4, 0x0A);
-    outbyte(0x3D5, 0x0E);
-    outbyte(0x3D4, 0x0B);
-    outbyte(0x3D5, 0x0F);
-	print("Welcome to ");
-	set_background_color("white");
-	set_text_color("red");
-    print("A");
-	set_text_color("cyan");
-    print("X");
-	set_text_color("red");
-    print("D");
-	set_text_color("cyan");
-    print("O");
-	set_text_color("red");
-    print("S");
-	set_text_color("white");
-	set_background_color("black");
-    print(" Alpha 1.0\n");
-	print("Type help for a list of commands.\n");
+    outbyte(0x3d4, 0x0a);
+    outbyte(0x3d5, 0x0e);
+    outbyte(0x3d4, 0x0b);
+    outbyte(0x3d5, 0x0f);
+	intro();
     while(true){
-		char *command = scan("AXDOS> ");
+		char *command = scan("AXDOS> ", 256);
 		if (strcnt("echo ", command)){
 			for (int i = 5; command[i] != '\0'; i++){
 				putchar(command[i]);
 			}
 			putchar('\n');
 		} else if (strcmp(command, "ver")){
-			print("AXDOS Alpha 1.0\n");
+			print("Advanced eXecutive Disk Operating System\nAlpha 1.0, 2026\n");
 		} else if (strcmp(command, "help")){
 			print(" AXDOS - Help & Commands\n =======================\n\n Available Commands:\n\n  help   - Displays this help message.\n  echo   - Displays the text you type.\n  ver    - Displays the current AXDOS version.\n  stop   - Shuts down AXDOS.\n  cls    - Clears the screen.\n  color  - Change your color scheme.\n\n Usage:\n  Type a command and press ENTER to execute it.\n\n =======================\n        AXDOS OS\n");
 		} else if (strcmp(command, "stop")){
 			clearscreen();
-			print("Please wait while your computer shuts down...\nIt\'s now safe to power off your computer.\n");
+			print("Please wait while your computer shuts down...\n");
+            outbyte(0x3d4,0x0a);
+            outbyte(0x3d5,0x20);
+            print("It\'s now safe to power off your computer.\n");
 			while(true){
 				__asm__ __volatile__("hlt");
 			}
@@ -79,10 +68,10 @@ void main(void) {
 			clearscreen();
 		} else if (strcmp(command, "color")) {
 			print(" AXDOS - Color Settings\n ======================\n\n Available Colors:\n\n [01] Black\n [02] Blue\n [03] Green\n [04] Cyan\n [05] Red\n [06] Magenta\n [07] Brown\n [08] Light Gray\n [09] Dark Gray\n [10] Light Blue\n [11] Light Green\n [12] Light Cyan\n [13] Light Red\n [14] Pink\n [15] Yellow\n [16] White\n\n =======================\n        AXDOS OS\n");
-			char *newtext;
-			char *input = scan("New text color (all lowercase): ");
-			setstr(newtext,input);
-			set_background_color(scan("New background color (all lowercase): "));
+			char newtext[32];
+            char *input = scan("New text color (all lowercase): ", 32);
+            strcpy(newtext,input);
+			set_background_color(scan("New background color (all lowercase): ", 32));
 			set_text_color(newtext);
 			clearscreen();
 		} else if (command[0] == '\0'){
@@ -175,9 +164,9 @@ void disk_read(unsigned long lba, unsigned char sector_count, unsigned short *ta
 
     for (int i = 0; i < sector_count; i++){
         unsigned char status;
-        while ((status & 0x80) || !(status & 0x08)) {
+        do {
             status = inbyte(0x1f7);
-        } 
+        } while ((status & 0x80) || !(status & 0x08));
 
         for (int j = 0; j < 256; j++){
             target[i*256+j] = inword(0x1f0);
@@ -196,9 +185,9 @@ void disk_write(unsigned long lba, unsigned char sector_count, unsigned short *s
 
     for (int i = 0; i < sector_count; i++){
         unsigned char status;
-        while ((status & 0x80) || !(status & 0x08)) {
+        do {
             status = inbyte(0x1f7);
-        } 
+        } while ((status & 0x80) || !(status & 0x08));
 
         for (int j = 0; j < 256; j++){
             outword(0x1f0, source[i*256+j]);
@@ -343,14 +332,14 @@ char scan_char(unsigned char c){
 	} else {return '\0';}
 }
 
-char *scan(char *prompt){
+char *scan(char *prompt, int size){
 	print(prompt);
 	char user_in = scan_char(keyboard_read());
 	int i = 0;
 	static char str[1024];
-	while(user_in != '\n' && i < 49){
+	while(i < size - 1){
 		user_in = scan_char(keyboard_read());
-		if (user_in == '\n'){break;}
+        if (user_in == '\n'){break;}
 		if (user_in == '\0'){continue;}
 		if (user_in == '\b'){
 			if (i == 0){
@@ -405,6 +394,75 @@ void print(char *word) {
     for (int i = 0; word[i] != 0; i++) {
         putchar(word[i]);
     }
+}
+
+void intro(void){
+    print("Welcome to ");
+    set_background_color("white");
+    set_text_color("red");
+    print("\n   A   ");
+    set_text_color("cyan");
+    print("X   X ");
+    set_text_color("red");
+    print("DDDD   ");
+    set_text_color("cyan");
+    print("OOO   ");
+    set_text_color("red");
+    print("SSSS \n");
+    print("  A A   ");
+    set_text_color("cyan");
+    print("X X  ");
+    set_text_color("red");
+    print("D   D ");
+    set_text_color("cyan");
+    print("O   O ");
+    set_text_color("red");
+    print("S     \n");
+    print(" AAAAA   ");
+    set_text_color("cyan");
+    print("X   ");
+    set_text_color("red");
+    print("D   D ");
+    set_text_color("cyan");
+    print("O   O  ");
+    set_text_color("red");
+    print("SSS  \n");
+    print(" A   A  ");
+    set_text_color("cyan");
+    print("X X  ");
+    set_text_color("red");
+    print("D   D ");
+    set_text_color("cyan");
+    print("O   O     ");
+    set_text_color("red");
+    print("S \n ");
+    print("A   A ");
+    set_text_color("cyan");
+    print("X   X ");
+    set_text_color("red");
+    print("DDDD   ");
+    set_text_color("cyan");
+    print("OOO  ");
+    set_text_color("red");
+    print("SSSS  \n");
+    set_background_color("black");
+    set_text_color("white");
+    print("The ");
+    set_background_color("white");
+    set_text_color("cyan");
+    print("Advanced ");
+    set_text_color("red");
+    print("eXecutive ");
+    set_text_color("cyan");
+    print("Disk ");
+    set_text_color("red");
+    print("Operating ");
+    set_text_color("cyan");
+    print("System");
+    set_background_color("black");
+    set_text_color("white");
+    print(", Alpha 1.0\n");
+	print("Type help for a list of commands.\n");
 }
 
 void set_text_color(char *color){
@@ -483,7 +541,7 @@ void set_background_color(char *color){
 	}
 }
 
-void setstr(char *str1, char *str2){
+void strcpy(char *str1, char *str2){
 	int i = 0;
 	while (str2[i] != 0){
 		str1[i] = str2[i];
