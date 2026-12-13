@@ -1,9 +1,14 @@
+// there are many bugs... will fix later
 #define bool  _Bool
 #define true  1
 #define false 0
 #define VGA_HEIGHT 25
 #define VGA_WIDTH 80
 #define VGA_MEMORY 0xb8000
+#define UP 0x01
+#define DOWN 0x02
+#define RIGHT 0x03
+#define LEFT 0x04
 
 int cursor_x = 0;
 int cursor_y = 0;
@@ -14,7 +19,7 @@ volatile unsigned short* video_memory = (volatile unsigned short*)VGA_MEMORY;
 short text_color = 0x0f00;
 short background_color = 0x0000;
 
-typedef struct {
+typedef struct FAT16_BPB {
     unsigned char jmp[3];
     unsigned char oem_name[8];
     unsigned short bps;
@@ -30,6 +35,15 @@ typedef struct {
     unsigned long hidden_secs;
     unsigned long total_big_secs;
 } __attribute__((packed)) FAT16_BPB;
+
+// will need to add dynamic memory allocation...
+typedef struct CmdHistory {
+    struct CmdHistory *previous;
+    char *command_entry;
+} CmdHistory;
+
+int total = 0;
+CmdHistory history = {.previous = 0,.command_entry = "Head",};
 
 void test(void);
 void newline(void);
@@ -57,6 +71,7 @@ bool strcmp(char *str1, char *str2);
 bool strcnt(char *str1, char *str2);
 void set_text_color(char *color);
 void set_background_color(char *color);
+int strlen(char *str);
 
 void main(void) {
     print("Starting AXDOS...\n");
@@ -65,7 +80,7 @@ void main(void) {
     outbyte(0x3d4, 0x0b);
     outbyte(0x3d5, 0x0f);
     FAT16_BPB bpb = parse_bpb();
-    print("Read test: If you see \'AXDOS   \' below, the system is working as intended.\n");
+    print("Read test: If you see \'AXDOS\' below, the system is working as intended.\n");
     print((char *)bpb.oem_name);
     print("\n");
     unsigned short msg[256];
@@ -85,15 +100,17 @@ void main(void) {
     msg[0] = 0x6554;
     msg[1] = 0x7473;
     msg[2] = 0x0000;
+    disk_write(35,1,msg);
     scan("Press enter to continue...", 5);
-    
-    disk_write(35,1,msg);
-    disk_write(35,1,msg);
-
     clearscreen();
 	intro();
     while(true){
 		char *command = scan("AXDOS> ", 256);
+        char previous_command[256];
+        strcpy(previous_command,command);
+        CmdHistory new_entry = {.previous = history.previous,.command_entry = previous_command,};
+        history.previous = &new_entry;
+        total++;
 		if (strcnt("echo ", command)){
 			for (int i = 5; command[i] != '\0'; i++){
 				putchar(command[i]);
@@ -433,16 +450,23 @@ char scan_char(unsigned char c){
 		else if (c == 0x0c){return '-';}
 		else if (c == 0x1c){return '\n';}
 		else if (c == 0x0e){return '\b';}
+        else if (c == 0x48){return UP;}
+        else if (c == 0x50){return DOWN;}
+        else if (c == 0x4d){return RIGHT;}
+        else if (c == 0x4b){return LEFT;}
 		else {return '\0';}
 	} else {return '\0';}
 }
 
 char *scan(char *prompt, int size){
 	print(prompt);
-	char user_in = scan_char(keyboard_read());
-	int i = 0;
+	char user_in;
+    int current_entry = 0;
 	static char str[1024];
-	while(i < size - 1){
+    for (int i = 0; i < size; i++){
+        str[i] = '\0';
+    }
+	for (int i = 0; i < size - 1; i++){
 		user_in = scan_char(keyboard_read());
         if (user_in == '\n'){break;}
 		if (user_in == '\0'){continue;}
@@ -455,12 +479,60 @@ char *scan(char *prompt, int size){
 			str[i] = '\0';
 			continue;
 		}
+        if (user_in == LEFT){
+            if (i == 0){
+                continue;
+            }
+            putchar(user_in);
+            i--;
+            continue;
+        }
+        if (user_in == RIGHT){
+            if (str[i+1] == '\0' && !(i < size - 2)){
+                continue;
+            }
+            putchar(user_in);
+            i++;
+            continue;
+        }
+        if (user_in == UP){
+            if (total == 0){
+                continue;
+            }
+            current_entry++;
+            CmdHistory ptr = history.previous;
+            for (int j = 0; j < current_entry; j++){
+                ptr = ptr.previous;
+            }
+            for (int j = 0; j < i; j++){
+                putchar('\b');
+            }
+            print(ptr.command_entry);
+            strcpy(str,ptr.command_entry);
+            i = strlen(ptr.command_entry);
+            continue;
+        }
+        if (user_in == DOWN){
+            if (current_entry == 0){
+                continue;
+            }
+            current_entry--;
+            CmdHistory *ptr = history.previous;
+            for (int j = 0; j < current_entry; j++){
+                ptr = ptr->previous;
+            }
+            for (int j = 0; j < i; j++){
+                putchar('\b');
+            }
+            print(ptr.command_entry);
+            strcpy(str,ptr.command_entry);
+            i = strlen(ptr.command_entry);
+            continue;
+        }
 		str[i] = user_in;
 		putchar(user_in);
-		i++;
 	}
 	putchar('\n');
-	str[i] = '\0';
 	return str;
 }
 
@@ -481,6 +553,22 @@ void putchar(char ch) {
 		update_cursor();
         return;
 	}
+    if (ch == LEFT){
+        if (cursor_x == 0){
+            cursor_y--;
+            cursor_x = VGA_WIDTH;
+        } else{cursor_x--;}
+        update_cursor();
+        return;
+    }
+    if (ch == RIGHT){
+        if (cursor_x == VGA_WIDTH){
+            cursor_y++;
+            cursor_x = 0;
+        } else{cursor_x++;}
+        update_cursor();
+        return;
+    }
 
     int offset = cursor_y * VGA_WIDTH + cursor_x;
 	video_memory[offset] = (unsigned short)ch | (text_color | background_color);
@@ -676,4 +764,12 @@ bool strcnt(char *str1, char *str2){
 		i++;
 	}
 	return true;
+}
+
+int strlen(char *str){
+    int i = 0;
+    while (str[i] != '\0'){
+        i++;
+    }
+    return i;
 }
