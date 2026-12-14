@@ -475,8 +475,12 @@ char *scan(char *prompt, int size){
 				continue;
 			}
 			putchar(user_in);
-			i--;
-			str[i] = '\0';
+            if (str[i+1] == '\0'){
+                str[i] = '\0';
+                i--;
+            } else {
+                str[i] = ' ';
+            }
 			continue;
 		}
         if (user_in == LEFT){
@@ -488,7 +492,7 @@ char *scan(char *prompt, int size){
             continue;
         }
         if (user_in == RIGHT){
-            if (str[i+1] == '\0' && !(i < size - 2)){
+            if (str[i+1] == '\0' || !(i < size - 2)){
                 continue;
             }
             putchar(user_in);
@@ -500,16 +504,17 @@ char *scan(char *prompt, int size){
                 continue;
             }
             current_entry++;
-            CmdHistory ptr = history.previous;
+            CmdHistory *ptr = history.previous;
             for (int j = 0; j < current_entry; j++){
-                ptr = ptr.previous;
+                if (ptr == 0){break;}
+                ptr = ptr->previous;
             }
             for (int j = 0; j < i; j++){
                 putchar('\b');
             }
-            print(ptr.command_entry);
-            strcpy(str,ptr.command_entry);
-            i = strlen(ptr.command_entry);
+            print(ptr->command_entry);
+            strcpy(str,ptr->command_entry);
+            i = strlen(ptr->command_entry);
             continue;
         }
         if (user_in == DOWN){
@@ -519,14 +524,15 @@ char *scan(char *prompt, int size){
             current_entry--;
             CmdHistory *ptr = history.previous;
             for (int j = 0; j < current_entry; j++){
+                if (ptr == 0){break;}
                 ptr = ptr->previous;
             }
             for (int j = 0; j < i; j++){
                 putchar('\b');
             }
-            print(ptr.command_entry);
-            strcpy(str,ptr.command_entry);
-            i = strlen(ptr.command_entry);
+            print(ptr->command_entry);
+            strcpy(str,ptr->command_entry);
+            i = strlen(ptr->command_entry);
             continue;
         }
 		str[i] = user_in;
