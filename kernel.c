@@ -463,10 +463,11 @@ char *scan(char *prompt, int size){
 	char user_in;
     int current_entry = 0;
 	static char str[1024];
-    for (int i = 0; i < size; i++){
+    int i = 0;
+    for (int j = 0; j < size; j++){
         str[i] = '\0';
     }
-	for (int i = 0; i < size - 1; i++){
+	while (i < size - 1){
 		user_in = scan_char(keyboard_read());
         if (user_in == '\n'){break;}
 		if (user_in == '\0'){continue;}
@@ -537,6 +538,7 @@ char *scan(char *prompt, int size){
         }
 		str[i] = user_in;
 		putchar(user_in);
+        i++;
 	}
 	putchar('\n');
 	return str;
