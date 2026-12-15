@@ -19,6 +19,9 @@ volatile unsigned short* video_memory = (volatile unsigned short*)VGA_MEMORY;
 short text_color = 0x0f00;
 short background_color = 0x0000;
 
+char cmd_history[32][256];
+int entries = 0;
+
 typedef struct FAT16_BPB {
     unsigned char jmp[3];
     unsigned char oem_name[8];
@@ -35,15 +38,6 @@ typedef struct FAT16_BPB {
     unsigned long hidden_secs;
     unsigned long total_big_secs;
 } __attribute__((packed)) FAT16_BPB;
-
-// will need to add dynamic memory allocation...
-typedef struct CmdHistory {
-    struct CmdHistory *previous;
-    char *command_entry;
-} CmdHistory;
-
-int total = 0;
-CmdHistory history = {.previous = 0,.command_entry = "Head",};
 
 void test(void);
 void newline(void);
@@ -106,11 +100,8 @@ void main(void) {
 	intro();
     while(true){
 		char *command = scan("AXDOS> ", 256);
-        char previous_command[256];
-        strcpy(previous_command,command);
-        CmdHistory new_entry = {.previous = history.previous,.command_entry = previous_command,};
-        history.previous = &new_entry;
-        total++;
+        strcpy(cmd_history[entries],command);
+        entries++;
 		if (strcnt("echo ", command)){
 			for (int i = 5; command[i] != '\0'; i++){
 				putchar(command[i]);
@@ -458,6 +449,7 @@ char scan_char(unsigned char c){
 	} else {return '\0';}
 }
 
+// something is SERIOUSLY wrong with this
 char *scan(char *prompt, int size){
 	print(prompt);
 	char user_in;
@@ -501,39 +493,41 @@ char *scan(char *prompt, int size){
             continue;
         }
         if (user_in == UP){
-            if (total == 0){
+            if (entries == 0){
                 continue;
             }
-            current_entry++;
-            CmdHistory *ptr = history.previous;
-            for (int j = 0; j < current_entry; j++){
-                if (ptr == 0){break;}
-                ptr = ptr->previous;
-            }
+            int offset = entries - current_entry;
             for (int j = 0; j < i; j++){
                 putchar('\b');
             }
-            print(ptr->command_entry);
-            strcpy(str,ptr->command_entry);
-            i = strlen(ptr->command_entry);
+            print(cmd_history[offset]);
+            strcpy(str,cmd_history[offset]);
+            i = strlen(cmd_history[offset]);
+            current_entry++;
             continue;
         }
         if (user_in == DOWN){
             if (current_entry == 0){
                 continue;
+            } else if (current_entry == 1){
+                for (int j = 0; j < i; j++){
+                    putchar('\b');
+                }
+                for (int j = 0; j < size; j++){
+                    str[i] = '\0';
+                }
+                i = 0;
+                current_entry--;
+                continue;
             }
             current_entry--;
-            CmdHistory *ptr = history.previous;
-            for (int j = 0; j < current_entry; j++){
-                if (ptr == 0){break;}
-                ptr = ptr->previous;
-            }
+            int offset = entries - current_entry;
             for (int j = 0; j < i; j++){
                 putchar('\b');
             }
-            print(ptr->command_entry);
-            strcpy(str,ptr->command_entry);
-            i = strlen(ptr->command_entry);
+            print(cmd_history[offset]);
+            strcpy(str,cmd_history[offset]);
+            i = strlen(cmd_history[offset]);
             continue;
         }
 		str[i] = user_in;
