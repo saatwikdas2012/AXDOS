@@ -500,6 +500,9 @@ char *scan(char *prompt, int size){
             for (int j = 0; j < i; j++){
                 putchar('\b');
             }
+            for (int j = 0; j < size; j++){
+                str[i] = '\0';
+            }
             print(cmd_history[offset]);
             strcpy(str,cmd_history[offset]);
             i = strlen(cmd_history[offset]);
@@ -524,6 +527,9 @@ char *scan(char *prompt, int size){
             int offset = entries - current_entry;
             for (int j = 0; j < i; j++){
                 putchar('\b');
+            }
+            for (int j = 0; j < size; j++){
+                str[i] = '\0';
             }
             print(cmd_history[offset]);
             strcpy(str,cmd_history[offset]);
