@@ -9,6 +9,7 @@
 #define DOWN 0x02
 #define RIGHT 0x03
 #define LEFT 0x04
+#define EXT 0x05
 
 int cursor_x = 0;
 int cursor_y = 0;
@@ -445,6 +446,7 @@ char scan_char(unsigned char c){
         else if (c == 0x50){return DOWN;}
         else if (c == 0x4d){return RIGHT;}
         else if (c == 0x4b){return LEFT;}
+        else if (c == 0xe0){return EXT;}
 		else {return '\0';}
 	} else {return '\0';}
 }
@@ -455,88 +457,98 @@ char *scan(char *prompt, int size, bool cmd){
 	char user_in;
     int current_entry = 0;
 	static char str[1024];
+    bool extended = false;
     int i = 0;
     for (int j = 0; j < size; j++){
         str[j] = '\0';
     }
 	while (i < size - 1){
 		user_in = scan_char(keyboard_read());
+        if (user_in == EXT){
+            extended = true;
+            continue;
+        }
         if (user_in == '\n'){break;}
 		if (user_in == '\0'){continue;}
 		if (user_in == '\b'){
-			if (i == 0){
+			if (i == 0 && str[i] == '\0'){
 				continue;
 			}
 			putchar(user_in);
-            if (str[i+1] == '\0'){
-                str[i] = '\0';
+            if (str[i] == '\0'){
+                str[i-1] = '\0';
                 i--;
             } else {
-                str[i] = ' ';
+                for (int j = i; str[j] != '\0'; j++){
+                    str[j] = str[j+1];
+                }
             }
 			continue;
 		}
-        if (user_in == LEFT){
-            if (i == 0){
-                continue;
-            }
-            putchar(user_in);
-            i--;
-            continue;
-        }
-        if (user_in == RIGHT){
-            if (str[i+1] == '\0' || !(i < size - 2)){
-                continue;
-            }
-            putchar(user_in);
-            i++;
-            continue;
-        }
-        if (cmd) {
-            if (user_in == UP){
-                if (entries == 0){
+        if (extended){
+            if (user_in == LEFT){
+                if (i == 0){
                     continue;
                 }
-                int offset = entries - current_entry;
-                for (int j = 0; j < i; j++){
-                    putchar('\b');
-                }
-                for (int j = 0; j < size; j++){
-                    str[j] = '\0';
-                }
-                print(cmd_history[offset]);
-                strcpy(str,cmd_history[offset]);
-                i = strlen(cmd_history[offset]);
-                current_entry++;
+                putchar(user_in);
+                i--;
                 continue;
             }
-            if (user_in == DOWN){
-                if (current_entry == 0){
+            if (user_in == RIGHT){
+                if (str[i+1] == '\0' || !(i < size - 2)){
                     continue;
-                } else if (current_entry == 1){
+                }
+                putchar(user_in);
+                i++;
+                continue;
+            }
+            if (cmd) {
+                if (user_in == UP){
+                    if (entries == 0 || current_entry > entries){
+                        continue;
+                    }
+                    int offset = entries - current_entry;
                     for (int j = 0; j < i; j++){
                         putchar('\b');
                     }
                     for (int j = 0; j < size; j++){
                         str[j] = '\0';
                     }
-                    i = 0;
-                    current_entry--;
+                    print(cmd_history[offset]);
+                    strcpy(str,cmd_history[offset]);
+                    i = strlen(cmd_history[offset]);
+                    current_entry++;
                     continue;
                 }
-                current_entry--;
-                int offset = entries - current_entry;
-                for (int j = 0; j < i; j++){
-                    putchar('\b');
+                if (user_in == DOWN){
+                    if (current_entry == 0){
+                        continue;
+                    } else if (current_entry == 1){
+                        for (int j = 0; j < i; j++){
+                            putchar('\b');
+                        }
+                        for (int j = 0; j < size; j++){
+                            str[j] = '\0';
+                        }
+                        i = 0;
+                        current_entry--;
+                        continue;
+                    }
+                    current_entry--;
+                    int offset = entries - current_entry;
+                    for (int j = 0; j < i; j++){
+                        putchar('\b');
+                    }
+                    for (int j = 0; j < size; j++){
+                        str[j] = '\0';
+                    }
+                    print(cmd_history[offset]);
+                    strcpy(str,cmd_history[offset]);
+                    i = strlen(cmd_history[offset]);
+                    continue;
                 }
-                for (int j = 0; j < size; j++){
-                    str[j] = '\0';
-                }
-                print(cmd_history[offset]);
-                strcpy(str,cmd_history[offset]);
-                i = strlen(cmd_history[offset]);
-                continue;
             }
+            extended = false;
         }
 		str[i] = user_in;
 		putchar(user_in);
