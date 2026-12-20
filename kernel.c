@@ -56,7 +56,7 @@ unsigned long short_long(unsigned short *buffer, int offset);
 FAT16_BPB parse_bpb(void);
 unsigned char keyboard_read(void);
 char scan_char(unsigned char c);
-char *scan(char *prompt, int size);
+char *scan(char *prompt, int size, bool cmd);
 void putchar(char ch);
 void print(char *word);
 void intro(void);
@@ -95,11 +95,11 @@ void main(void) {
     msg[1] = 0x7473;
     msg[2] = 0x0000;
     disk_write(35,1,msg);
-    scan("Press enter to continue...", 5);
+    scan("Press enter to continue...", 5, false);
     clearscreen();
 	intro();
     while(true){
-		char *command = scan("AXDOS> ", 256);
+		char *command = scan("AXDOS> ", 256, true);
         strcpy(cmd_history[entries],command);
         entries++;
 		if (strcnt("echo ", command)){
@@ -126,9 +126,9 @@ void main(void) {
 		} else if (strcmp(command, "color")) {
 			print(" AXDOS - Color Settings\n ======================\n\n Available Colors:\n\n [01] Black\n [02] Blue\n [03] Green\n [04] Cyan\n [05] Red\n [06] Magenta\n [07] Brown\n [08] Light Gray\n [09] Dark Gray\n [10] Light Blue\n [11] Light Green\n [12] Light Cyan\n [13] Light Red\n [14] Pink\n [15] Yellow\n [16] White\n\n =======================\n        AXDOS OS\n");
 			char newtext[32];
-            char *input = scan("New text color (all lowercase): ", 32);
+            char *input = scan("New text color (all lowercase): ", 32, false);
             strcpy(newtext,input);
-			set_background_color(scan("New background color (all lowercase): ", 32));
+			set_background_color(scan("New background color (all lowercase): ", 32, false));
 			set_text_color(newtext);
 			clearscreen();
 		} else if (strcmp(command, "test")) {
@@ -151,7 +151,7 @@ void test(void){
     }
     print((char *)ret_msg);
     print("\n");
-    scan("Press enter to continue...", 5);
+    scan("Press enter to continue...", 5, false);
 }
 
 void newline(void){
