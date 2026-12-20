@@ -487,7 +487,7 @@ char *scan(char *prompt, int size, bool cmd){
 		}
         if (extended){
             if (user_in == LEFT){
-                if (i == 0){
+                if (strlen(str) == 0 || i == 0){
                     continue;
                 }
                 putchar(user_in);
@@ -495,7 +495,7 @@ char *scan(char *prompt, int size, bool cmd){
                 continue;
             }
             if (user_in == RIGHT){
-                if (str[i+1] == '\0' || !(i < size - 2)){
+                if (i >= strlen(str) || !(i < size - 2)){
                     continue;
                 }
                 putchar(user_in);
