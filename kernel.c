@@ -1,4 +1,4 @@
-// there are many bugs... will fix later
+// the bugs are almost all fixed
 #define bool  _Bool
 #define true  1
 #define false 0
@@ -452,7 +452,7 @@ char scan_char(unsigned char c){
 	} else {return '\0';}
 }
 
-// something is SERIOUSLY wrong with this
+// need to fix the arrow key handling and stuff
 char *scan(char *prompt, int size, bool cmd){
 	print(prompt);
 	char user_in;
@@ -548,7 +548,7 @@ char *scan(char *prompt, int size, bool cmd){
                     i = strlen(cmd_history[offset]);
                     continue;
                 }
-            }
+            } else if (user_in == DOWN || user_in == UP) {continue;}
             extended = false;
         }
 		str[i] = user_in;
