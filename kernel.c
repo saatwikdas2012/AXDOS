@@ -152,7 +152,7 @@ void main(void) {
             set_text_color(newtext);
             set_background_color(newback);
 			clearscreen();
-            print("This color scheme will not save unless you properly shutdown the system before turning off the device with the \'stop\' command.\n");
+            print("This color scheme will not save unless you properly shutdown the system before  turning off the device with the \'stop\' command.\n");
 		} else if (strcmp(command, "test")) {
             test();
         } else if (command[0] == '\0'){
