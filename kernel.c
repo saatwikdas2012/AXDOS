@@ -472,18 +472,23 @@ char scan_char(unsigned char c){
 	} else {return '\0';}
 }
 
-// need to fix the arrow key handling and stuff
+// arrow keys are almost fixed but messed up a lil
 char *scan(char *prompt, int size, bool cmd){
+    if (size > 1024) {
+        print("Error: Scan size exceeds one kilobyte.");
+        return "error";
+    }
 	print(prompt);
 	char user_in;
     int current_entry = 0;
 	static char str[1024];
     bool extended = false;
-    int i = 0;
+    int length = 0;
+    int cursor = length;
     for (int j = 0; j < size; j++){
         str[j] = '\0';
     }
-	while (i < size - 1){
+	while (length < size - 1){
 		user_in = scan_char(keyboard_read());
         if (user_in == EXT){
             extended = true;
@@ -492,35 +497,43 @@ char *scan(char *prompt, int size, bool cmd){
         if (user_in == '\n'){break;}
 		if (user_in == '\0'){continue;}
 		if (user_in == '\b'){
-			if (i == 0 && str[i] == '\0'){
+			if (length == 0 || cursor == 0){
 				continue;
 			}
 			putchar(user_in);
-            if (str[i] == '\0'){
-                str[i-1] = '\0';
-                i--;
+            if (cursor == length){
+                str[cursor-1] = '\0';
+                length--;
+                cursor--;
             } else {
-                for (int j = i; str[j] != '\0'; j++){
+                for (int j = cursor; str[j] != '\0'; j++){
                     str[j] = str[j+1];
                 }
+                for (int j = 0; j < length; j++){
+                    print("\b");
+                }
+                print(str);
+                length = strlen(str);
+                cursor_x = cursor_x - (length-cursor);
+                update_cursor();
             }
 			continue;
 		}
         if (extended){
             if (user_in == LEFT){
-                if (strlen(str) == 0 || i == 0){
+                if (length == 0){
                     continue;
                 }
                 putchar(user_in);
-                i--;
+                cursor--;
                 continue;
             }
             if (user_in == RIGHT){
-                if (i >= strlen(str) || !(i < size - 2)){
+                if (cursor == length || cursor == 0){
                     continue;
                 }
                 putchar(user_in);
-                i++;
+                cursor++;
                 continue;
             }
             if (cmd) {
@@ -529,7 +542,7 @@ char *scan(char *prompt, int size, bool cmd){
                         continue;
                     }
                     int offset = entries - current_entry;
-                    for (int j = 0; j < i; j++){
+                    for (int j = 0; j < length; j++){
                         putchar('\b');
                     }
                     for (int j = 0; j < size; j++){
@@ -537,7 +550,8 @@ char *scan(char *prompt, int size, bool cmd){
                     }
                     print(cmd_history[offset]);
                     strcpy(str,cmd_history[offset]);
-                    i = strlen(cmd_history[offset]);
+                    length = strlen(cmd_history[offset]);
+                    cursor = length;
                     current_entry++;
                     continue;
                 }
@@ -545,19 +559,20 @@ char *scan(char *prompt, int size, bool cmd){
                     if (current_entry == 0){
                         continue;
                     } else if (current_entry == 1){
-                        for (int j = 0; j < i; j++){
+                        for (int j = 0; j < length; j++){
                             putchar('\b');
                         }
                         for (int j = 0; j < size; j++){
                             str[j] = '\0';
                         }
-                        i = 0;
+                        cursor = 0;
+                        length = 0;
                         current_entry--;
                         continue;
                     }
                     current_entry--;
                     int offset = entries - current_entry;
-                    for (int j = 0; j < i; j++){
+                    for (int j = 0; j < length; j++){
                         putchar('\b');
                     }
                     for (int j = 0; j < size; j++){
@@ -565,15 +580,17 @@ char *scan(char *prompt, int size, bool cmd){
                     }
                     print(cmd_history[offset]);
                     strcpy(str,cmd_history[offset]);
-                    i = strlen(cmd_history[offset]);
+                    length = strlen(cmd_history[offset]);
+                    cursor = length;
                     continue;
                 }
             } else if (user_in == DOWN || user_in == UP) {continue;}
             extended = false;
         }
-		str[i] = user_in;
+		str[cursor] = user_in;
 		putchar(user_in);
-        i++;
+        if(cursor == length){length++;}
+        cursor++;
 	}
 	putchar('\n');
 	return str;
