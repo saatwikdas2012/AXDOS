@@ -69,6 +69,7 @@ void set_background_color(char *color);
 int strlen(char *str);
 
 void main(void) {
+	clearscreen();
     print("Starting AXDOS...\n");
     outbyte(0x3d4, 0x0a);
     outbyte(0x3d5, 0x0e);
