@@ -16,10 +16,6 @@ int cursor_y = 0;
 bool shift_pressed = false;
 bool ctrl_pressed = false;
 
-volatile unsigned short* video_memory = (volatile unsigned short*)VGA_MEMORY;
-short text_color = 0x0f00;
-short background_color = 0x0000;
-
 char cmd_history[32][256];
 int entries = 0;
 
@@ -68,8 +64,24 @@ void set_text_color(char *color);
 void set_background_color(char *color);
 int strlen(char *str);
 
+volatile unsigned short* video_memory = (volatile unsigned short*)VGA_MEMORY;
+short text_color = 0x0f00;
+short background_color = 0x0000;
+
 void main(void) {
 	clearscreen();
+    print("Starting AXDOS...\n");
+    unsigned short font_config[256];
+    disk_read(36,1,font_config);
+    if (font_config[0] == 0x0000 && font_config[1] == 0x0000) {
+        font_config[0] = text_color;
+        font_config[1] = background_color;
+        disk_write(36,1,font_config);
+    } else {
+        text_color = font_config[0];
+        background_color = font_config[1];
+    }
+    clearscreen();
     print("Starting AXDOS...\n");
     outbyte(0x3d4, 0x0a);
     outbyte(0x3d5, 0x0e);
@@ -118,6 +130,10 @@ void main(void) {
 			print("Please wait while your computer shuts down...\n");
             outbyte(0x3d4,0x0a);
             outbyte(0x3d5,0x20);
+            unsigned short font_save[256] = {0};
+            font_save[0] = text_color;
+            font_save[1] = background_color;
+            disk_write(36,1,font_save);
             print("It\'s now safe to power off your computer.\n");
 			while(true){
 				__asm__ __volatile__("hlt");
@@ -128,11 +144,15 @@ void main(void) {
 		} else if (strcmp(command, "color")) {
 			print(" AXDOS - Color Settings\n ======================\n\n Available Colors:\n\n [01] Black\n [02] Blue\n [03] Green\n [04] Cyan\n [05] Red\n [06] Magenta\n [07] Brown\n [08] Light Gray\n [09] Dark Gray\n [10] Light Blue\n [11] Light Green\n [12] Light Cyan\n [13] Light Red\n [14] Pink\n [15] Yellow\n [16] White\n\n =======================\n        AXDOS OS\n");
 			char newtext[32];
+            char newback[32];
             char *input = scan("New text color (all lowercase): ", 32, false);
             strcpy(newtext,input);
-			set_background_color(scan("New background color (all lowercase): ", 32, false));
-			set_text_color(newtext);
+			input = scan("New background color (all lowercase): ", 32, false);
+            strcpy(newback,input);
+            set_text_color(newtext);
+            set_background_color(newback);
 			clearscreen();
+            print("This color scheme will not save unless you properly shutdown the system before turning off the device with the \'stop\' command.");
 		} else if (strcmp(command, "test")) {
             test();
         } else if (command[0] == '\0'){
@@ -165,7 +185,7 @@ void clearscreen(void){
 	cursor_x = 0;
 	cursor_y = 0;
 	for (int i = 0; i < (VGA_HEIGHT * VGA_WIDTH); i++){
-		video_memory[i] = (unsigned short)' ' | text_color | background_color;
+		video_memory[i] = (unsigned short)'\0' | text_color | background_color;
 	}
     update_cursor();
 }
@@ -613,6 +633,8 @@ void print(char *word) {
 }
 
 void intro(void){
+    short old_text = text_color;
+    short old_back = background_color;
     print("Welcome to ");
     set_background_color("white");
     set_text_color("red");
@@ -661,8 +683,8 @@ void intro(void){
     print("OOO  ");
     set_text_color("red");
     print("SSSS  \n");
-    set_background_color("black");
-    set_text_color("white");
+    text_color = old_text;
+    background_color = old_back;
     print("The ");
     set_background_color("white");
     set_text_color("cyan");
@@ -675,8 +697,8 @@ void intro(void){
     print("Operating ");
     set_text_color("cyan");
     print("System");
-    set_background_color("black");
-    set_text_color("white");
+    text_color = old_text;
+    background_color = old_back;
     print(", Alpha 1.0\n");
 	print("Type help for a list of commands.\n");
 }
