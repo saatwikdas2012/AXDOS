@@ -71,6 +71,7 @@ short background_color = 0x0000;
 void main(void) {
 	clearscreen();
     print("Starting AXDOS...\n");
+    print("Loading font...");
     unsigned short font_config[256];
     disk_read(36,1,font_config);
     if (font_config[0] == 0x0000 && font_config[1] == 0x0000) {
@@ -82,34 +83,14 @@ void main(void) {
         background_color = font_config[1];
     }
     clearscreen();
-    print("Starting AXDOS...\n");
+    print("Starting AXDOS...\nLoading font...\nSetting up cursor...\n");
     outbyte(0x3d4, 0x0a);
     outbyte(0x3d5, 0x0e);
     outbyte(0x3d4, 0x0b);
     outbyte(0x3d5, 0x0f);
+    print("Parsing boot sector...\n");
     FAT16_BPB bpb = parse_bpb();
-    print("Read test: If you see \'AXDOS\' below, the system is working as intended.\n");
-    print((char *)bpb.oem_name);
-    print("\n");
-    unsigned short msg[256];
-    unsigned short ret[256];
-    unsigned char ret_msg[6];
-    msg[0] = 0x6548;
-    msg[1] = 0x6c6c;
-    msg[2] = 0x006f;
-    print("Write test: If you see \'Hello\' below, the system is working as intended.\n");
-    disk_write(35,1,msg);
-    disk_read(35,1,ret);
-    for (int i = 0; i < 6; i++){
-        ret_msg[i] = short_byte(ret,i);
-    }
-    print((char *)ret_msg);
-    print("\n");
-    msg[0] = 0x6554;
-    msg[1] = 0x7473;
-    msg[2] = 0x0000;
-    disk_write(35,1,msg);
-    scan("Press enter to continue...", 5, false);
+    scan("System initalized successfully!\nPress any key to continue...", 2, false);
     clearscreen();
 	intro();
     while(true){
@@ -130,10 +111,12 @@ void main(void) {
 			print("Please wait while your computer shuts down...\n");
             outbyte(0x3d4,0x0a);
             outbyte(0x3d5,0x20);
+            // temporary save location for now
             unsigned short font_save[256] = {0};
             font_save[0] = text_color;
             font_save[1] = background_color;
             disk_write(36,1,font_save);
+            // will create some sort of configurations file when FAT16 is done
             print("It\'s now safe to power off your computer.\n");
 			while(true){
 				__asm__ __volatile__("hlt");
@@ -153,27 +136,12 @@ void main(void) {
             set_background_color(newback);
 			clearscreen();
             print("This color scheme will not save unless you properly shutdown the system before  turning off the device with the \'stop\' command.\n");
-		} else if (strcmp(command, "test")) {
-            test();
         } else if (command[0] == '\0'){
 			continue;
 		} else {
 			print("Command not recognized.\n");
 		}
 	}
-}
-
-void test(void){
-    unsigned short ret[256];
-    unsigned char ret_msg[5];
-    print("Write test: If you see \'Test\' below, the system is working as intended.\n");
-    disk_read(35,1,ret);
-    for (int i = 0; i < 5; i++){
-        ret_msg[i] = short_byte(ret,i);
-    }
-    print((char *)ret_msg);
-    print("\n");
-    scan("Press enter to continue...", 5, false);
 }
 
 void newline(void){
