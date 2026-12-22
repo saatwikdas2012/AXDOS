@@ -477,12 +477,14 @@ char *scan(char *prompt, int size, bool cmd){
                 for (int j = cursor; str[j] != '\0'; j++){
                     str[j] = str[j+1];
                 }
+                cursor_x += length - cursor;
                 for (int j = 0; j < length; j++){
                     print("\b");
                 }
+                cursor_x -= length;
                 print(str);
                 length = strlen(str);
-                cursor_x = cursor_x - (length-cursor);
+                cursor_x = cursor_x - length + cursor;
                 update_cursor();
             }
 			continue;
@@ -518,7 +520,7 @@ char *scan(char *prompt, int size, bool cmd){
                     }
                     print(cmd_history[offset]);
                     strcpy(str,cmd_history[offset]);
-                    length = strlen(cmd_history[offset]);
+                    length = strlen(str);
                     cursor = length;
                     current_entry++;
                     continue;
@@ -548,17 +550,17 @@ char *scan(char *prompt, int size, bool cmd){
                     }
                     print(cmd_history[offset]);
                     strcpy(str,cmd_history[offset]);
-                    length = strlen(cmd_history[offset]);
+                    length = strlen(str);
                     cursor = length;
                     continue;
                 }
-            } else if (user_in == DOWN || user_in == UP) {continue;}
+            } else {continue;}
             extended = false;
         }
 		str[cursor] = user_in;
 		putchar(user_in);
-        if(cursor == length){length++;}
         cursor++;
+        length = strlen(str);
 	}
 	putchar('\n');
 	return str;
